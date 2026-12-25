@@ -4,6 +4,8 @@
 > payment into a category, marks the unusual ones with machine learning, and serves it all
 > through a web app and a REST API with automated weekly reports.
 
+**Live: [finsight-chi-green.vercel.app](https://finsight-chi-green.vercel.app)**
+
 ![CI](https://github.com/Ajha2005/finsight/actions/workflows/ci.yml/badge.svg)
 
 ---
