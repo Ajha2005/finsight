@@ -46,6 +46,10 @@ CATEGORY_KEYWORDS = {
         "salary", "credit", "cashback", "refund", "bonus",
         "interest", "dividend", "transfer in", "received"
     ],
+    "housing": [
+        "house rent", "room rent", "rent payment", "rent transfer",
+        "landlord", "hostel", "society maintenance"
+    ],
     "atm": [
         "atm", "cash withdrawal", "withdrawal"
     ],
@@ -76,20 +80,25 @@ _vectorizer, _matrix, _categories = _build_tfidf_index()
 
 # ─── Core Categorization Logic ────────────────────────────────────────────────
 
-def _keyword_match(description: str) -> str | None:
+def _keyword_match(description: str, skip: set[str]) -> str | None:
     """Layer 1: Check if description contains any keyword."""
     desc_lower = description.lower()
     for category, keywords in CATEGORY_KEYWORDS.items():
+        if category in skip:
+            continue
         for keyword in keywords:
             if keyword in desc_lower:
                 return category
     return None
 
 
-def _tfidf_match(description: str) -> str:
+def _tfidf_match(description: str, skip: set[str]) -> str:
     """Layer 2: Find closest category using TF-IDF cosine similarity."""
     desc_vec = _vectorizer.transform([description.lower()])
     similarities = cosine_similarity(desc_vec, _matrix)[0]
+    for i, category in enumerate(_categories):
+        if category in skip:
+            similarities[i] = 0
     best_index = np.argmax(similarities)
 
     # If similarity is too low, just call it miscellaneous
@@ -99,21 +108,24 @@ def _tfidf_match(description: str) -> str:
     return _categories[best_index]
 
 
-def categorize(description: str) -> str:
+def categorize(description: str, amount: float | None = None) -> str:
     """
     Main categorization function.
     Try keyword match first, fall back to TF-IDF.
+    With an amount, money going out is never called income.
     """
     if not description or not description.strip():
         return "miscellaneous"
 
+    skip = {"income"} if amount is not None and amount < 0 else set()
+
     # Layer 1
-    result = _keyword_match(description)
+    result = _keyword_match(description, skip)
     if result:
         return result
 
     # Layer 2
-    return _tfidf_match(description)
+    return _tfidf_match(description, skip)
 
 
 def categorize_batch(descriptions: list[str]) -> list[str]:

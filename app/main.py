@@ -1,32 +1,41 @@
-from fastapi import FastAPI
-from app.database import Base, engine
-from app.api import routes
-from app.services.scheduler import start_scheduler
+import os
 from contextlib import asynccontextmanager
 
+from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
-Base.metadata.create_all(bind=engine)
+from app.api import analyze, routes
+from app.database import Base, engine
+
+ON_VERCEL = bool(os.getenv("VERCEL"))
+
+if engine is not None:
+    Base.metadata.create_all(bind=engine)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Runs on startup
-    scheduler = start_scheduler()
+    # The scheduled jobs need a database and a process that keeps running,
+    # so they stay off on Vercel, where the server stops between requests.
+    scheduler = None
+    if engine is not None and not ON_VERCEL:
+        from app.services.scheduler import start_scheduler
+        scheduler = start_scheduler()
     yield
-    # Runs on shutdown
-    scheduler.shutdown()
+    if scheduler is not None:
+        scheduler.shutdown()
 
 
 app = FastAPI(
     title="FinSight API",
     description="Personal Finance Anomaly Detection & Intelligence API",
-    version="1.0.0",
+    version="1.1.0",
     lifespan=lifespan
 )
 
+app.include_router(analyze.router, prefix="/api/v1")
 app.include_router(routes.router, prefix="/api/v1")
 
-
-@app.get("/")
-def root():
-    return {"message": "Welcome to FinSight API", "docs": "/docs"}
+# The web app. On Vercel the CDN serves public/, so only mount it elsewhere.
+if not ON_VERCEL:
+    app.mount("/", StaticFiles(directory="public", html=True), name="public")

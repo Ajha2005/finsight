@@ -1,7 +1,8 @@
-# FinSight API
+# FinSight
 
-> A production-style personal finance intelligence API that ingests bank statements,
-> detects spending anomalies using Machine Learning, and delivers automated weekly reports.
+> Drop in a bank statement and find the payment that doesn't belong. FinSight sorts every
+> payment into a category, marks the unusual ones with machine learning, and serves it all
+> through a web app and a REST API with automated weekly reports.
 
 ![CI](https://github.com/Ajha2005/finsight/actions/workflows/ci.yml/badge.svg)
 
@@ -17,6 +18,38 @@ Most people have no idea where their money goes. FinSight solves this by:
 - Exposing everything through a clean, versioned, authenticated REST API
 - Running **automated weekly reports** and **anomaly alerts** via email on a schedule
 - Full **CI/CD pipeline** that runs tests on every push
+
+---
+
+## Web app
+
+The web app is in `public/`: plain HTML, CSS and JavaScript, with no build step.
+
+- **Every payment is one dot.** Switch between date, category and how unusual it is, and the same dots move to their new places.
+- **Marked payments** come with a plain reason, such as "14 times your typical shopping payment". Say one is fine and it stays that way.
+- **Where it went and week by week**, with a report for each week. Categories can be corrected in the table and downloaded as CSV.
+- **Nothing is stored on the server.** `POST /api/v1/analyze` reads the file in memory and returns the result, which stays in the visitor's browser.
+- **Most bank exports work as they are**: separate debit and credit columns, `Narration` or `Particulars`, `1,200.00 Dr`, and account details above the table.
+
+The reasons come from comparing a payment with the rest of the statement. Isolation Forest itself gives only a score.
+
+### Run it
+
+```bash
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
+
+Open http://localhost:8000. No database or settings are needed for the web app.
+
+### Deploy it free on Vercel
+
+Import the repository at [vercel.com/new](https://vercel.com/new) and deploy. There is nothing to configure.
+The stored API needs `DATABASE_URL` and `API_KEY` as well. The scheduled jobs need a server that keeps running, so they stay off on Vercel.
+
+### The sample statement
+
+`python -m scripts.make_sample` writes `public/sample-statement.csv` and its analysis. Every payment in it is made up. Run it again after changing the categorizer or the model.
 
 ---
 
@@ -37,6 +70,7 @@ CSV Upload → Parsing & Cleaning → ML Categorization → Anomaly Detection �
 
 | Layer | Technology |
 |---|---|
+| Web app | HTML, CSS, JavaScript, Canvas |
 | API | FastAPI (Python) |
 | Database | PostgreSQL + SQLAlchemy |
 | ML | scikit-learn (TF-IDF, Isolation Forest) |
@@ -52,6 +86,7 @@ CSV Upload → Parsing & Cleaning → ML Categorization → Anomaly Detection �
 | Method | Endpoint | Description |
 |---|---|---|
 | GET | `/api/v1/health` | Health check |
+| POST | `/api/v1/analyze` | Analyse a statement without storing it |
 | POST | `/api/v1/transactions/upload` | Upload bank statement CSV |
 | GET | `/api/v1/transactions` | List transactions (with filters) |
 | GET | `/api/v1/transactions/{id}` | Get single transaction |
@@ -60,7 +95,7 @@ CSV Upload → Parsing & Cleaning → ML Categorization → Anomaly Detection �
 | GET | `/api/v1/report/weekly` | Weekly financial report |
 | DELETE | `/api/v1/transactions/all` | Delete all transactions |
 
-> All endpoints except `/health` require header: `x-api-key`
+> All endpoints except `/health` and `/analyze` require header: `x-api-key`
 
 ---
 
@@ -106,7 +141,8 @@ CSV Upload → Parsing & Cleaning → ML Categorization → Anomaly Detection �
 finsight/
 ├── app/
 │   ├── api/
-│   │   └── routes.py          # All API endpoints
+│   │   ├── analyze.py         # Public endpoint for the web app
+│   │   └── routes.py          # Stored API endpoints
 │   ├── core/
 │   │   └── config.py          # Settings from .env
 │   ├── ml/
@@ -117,18 +153,25 @@ finsight/
 │   ├── schemas/
 │   │   └── transaction.py     # API request/response schemas
 │   ├── services/
+│   │   ├── analysis.py        # In-memory statement analysis
 │   │   ├── ingestion.py       # CSV parsing and storage
 │   │   ├── report.py          # Weekly report generation
 │   │   ├── scheduler.py       # APScheduler background jobs
 │   │   └── email.py           # Email alerts
 │   ├── main.py                # FastAPI app entry point
 │   └── database.py            # DB connection and session
+├── public/                    # The web app
+├── scripts/
+│   └── make_sample.py         # Writes the sample statement
 ├── tests/
-│   └── test_ingestion.py      # pytest test suite
+│   ├── test_analyze.py        # Statement formats and /analyze
+│   └── test_ingestion.py      # Stored API
 ├── .github/
 │   └── workflows/
 │       └── ci.yml             # GitHub Actions CI/CD
 ├── Dockerfile
 ├── docker-compose.yml
+├── vercel.json
+├── requirements-dev.txt       # Tests and migrations
 └── requirements.txt
 ```

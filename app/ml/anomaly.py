@@ -1,4 +1,3 @@
-import numpy as np
 import pandas as pd
 from sklearn.ensemble import IsolationForest
 from sklearn.preprocessing import LabelEncoder
@@ -36,6 +35,31 @@ def build_features(transactions: list) -> pd.DataFrame:
 
 # ─── Isolation Forest ─────────────────────────────────────────────────────────
 
+MIN_TRANSACTIONS = 5
+
+
+def score_transactions(transactions: list) -> tuple[list[int], list[float]]:
+    """
+    Fit Isolation Forest on the given transactions.
+    Returns a 0/1 flag and a score for each one (lower = more anomalous).
+    """
+    features = build_features(transactions)
+
+    # contamination = expected proportion of anomalies in data
+    # 0.05 means we expect ~5% of transactions to be anomalous
+    model = IsolationForest(
+        n_estimators=100,       # number of trees
+        contamination=0.05,     # expected anomaly rate
+        random_state=42         # for reproducibility
+    )
+    model.fit(features)
+
+    # Predict: -1 = anomaly, 1 = normal
+    flags = [1 if p == -1 else 0 for p in model.predict(features)]
+    scores = [round(float(s), 4) for s in model.decision_function(features)]
+    return flags, scores
+
+
 def detect_anomalies(db: Session) -> dict:
     """
     Main anomaly detection function.
@@ -45,44 +69,23 @@ def detect_anomalies(db: Session) -> dict:
     # Load all transactions that have been categorized
     transactions = db.query(Transaction).all()
 
-    if len(transactions) < 5:
+    if len(transactions) < MIN_TRANSACTIONS:
         return {
             "status": "skipped",
-            "reason": "Need at least 5 transactions to detect anomalies",
+            "reason": f"Need at least {MIN_TRANSACTIONS} transactions to detect anomalies",
             "total": len(transactions)
         }
 
-    # Build feature matrix
-    features = build_features(transactions)
-
-    # ── Fit Isolation Forest ──
-    # contamination = expected proportion of anomalies in data
-    # 0.05 means we expect ~5% of transactions to be anomalous
-    model = IsolationForest(
-        n_estimators=100,       # number of trees
-        contamination=0.05,     # expected anomaly rate
-        random_state=42         # for reproducibility
-    )
-
-    model.fit(features)
-
-    # Predict: -1 = anomaly, 1 = normal
-    predictions = model.predict(features)
-
-    # Anomaly scores: more negative = more anomalous
-    scores = model.decision_function(features)
+    flags, scores = score_transactions(transactions)
 
     # ── Update database ──
-    flagged = 0
-
-    for i, transaction in enumerate(transactions):
-        transaction.is_anomaly = 1 if predictions[i] == -1 else 0
-        transaction.anomaly_score = round(float(scores[i]), 4)
-        if predictions[i] == -1:
-            flagged += 1
+    for transaction, flag, score in zip(transactions, flags, scores):
+        transaction.is_anomaly = flag
+        transaction.anomaly_score = score
 
     db.commit()
 
+    flagged = sum(flags)
     return {
         "status": "completed",
         "total_transactions": len(transactions),

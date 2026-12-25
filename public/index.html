@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FinSight: find the payment that doesn’t belong</title>
+<meta name="description" content="Drop in a bank statement. FinSight sorts every payment into a category and marks the ones that don’t fit.">
+<meta name="theme-color" content="#04282d">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/instrument-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body data-view="landing">
+
+<section class="stage" id="stage">
+  <canvas id="field" role="img" aria-label="Every payment in the statement, drawn as a dot"></canvas>
+
+  <header class="bar">
+    <a class="brand" href="/"><img src="/favicon.svg" alt="" width="28" height="28">FinSight</a>
+    <nav>
+      <span class="file only-app" id="file-name"></span>
+      <button class="link only-app" id="another" type="button">Open another</button>
+      <button class="link only-app" id="close" type="button">Close</button>
+      <a class="link only-landing" href="https://github.com/Ajha2005/finsight">Source code</a>
+    </nav>
+  </header>
+
+  <div class="hero only-landing" id="hero">
+    <h1>Find the payment that doesn’t belong.</h1>
+    <p>Drop in a bank statement. FinSight sorts every payment into a category and marks the ones that don’t fit.</p>
+    <div class="actions">
+      <button class="btn" id="try-sample" type="button">Try the sample statement</button>
+      <button class="btn ghost" id="choose" type="button">Choose your CSV</button>
+    </div>
+    <p class="fine" id="status" role="status">Your statement is read, never stored. The results stay in this browser.</p>
+  </div>
+
+  <div class="caption only-landing" id="caption" aria-hidden="true"></div>
+
+  <div class="overview only-app">
+    <h1 id="headline" tabindex="-1"></h1>
+    <p id="subline"></p>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Arrange the payments" id="modes">
+        <button type="button" data-mode="time" aria-pressed="true">By date</button>
+        <button type="button" data-mode="category" aria-pressed="false">By category</button>
+        <button type="button" data-mode="odd" aria-pressed="false">By how unusual</button>
+      </div>
+      <label>Period <select id="period"></select></label>
+      <label>Category <select id="category"></select></label>
+    </div>
+  </div>
+  <div class="plot only-app" id="plot"></div>
+  <ul class="legend only-app" id="legend">
+    <li><i></i>Money out</li><li><i class="in"></i>Money in</li><li><i class="odd"></i>Worth a second look</li>
+  </ul>
+  <div class="tip" id="tip" hidden></div>
+</section>
+
+<main class="only-app" id="app">
+  <section class="wrap flagged">
+    <div class="intro">
+      <h2 id="flag-title"></h2>
+      <p>The model marks about 1 payment in 20 on any statement, even an ordinary one. A mark means unusual, not wrong.</p>
+    </div>
+    <div>
+      <ol id="flags"></ol>
+      <details id="regular"><summary></summary><ol></ol></details>
+      <button class="text" id="undo" type="button" hidden></button>
+    </div>
+  </section>
+
+  <section class="wrap split">
+    <div>
+      <h2>Where it went</h2>
+      <p class="sub" id="cat-sub"></p>
+      <div id="cats"></div>
+    </div>
+    <div>
+      <h2>Week by week</h2>
+      <p class="sub" id="week-sub"></p>
+      <div class="weeks" id="weeks"></div>
+      <div class="report" id="report" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="wrap" id="payments">
+    <div class="table-head">
+      <h2>Every payment</h2>
+      <input id="search" type="search" placeholder="Search payments" aria-label="Search payments">
+      <label>Sort <select id="sort">
+        <option value="date">Newest first</option><option value="out">Largest first</option><option value="odd">Most unusual first</option>
+      </select></label>
+      <button class="btn small" id="download" type="button">Download CSV</button>
+    </div>
+    <table>
+      <thead><tr><th>Date</th><th>Payment</th><th>Category</th><th class="num">Amount</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p id="none" class="sub" hidden>No payments match.</p>
+    <button class="text" id="more" type="button">Show more</button>
+  </section>
+</main>
+
+<main class="only-landing">
+  <section class="wrap how">
+    <div>
+      <h2>How a payment gets marked</h2>
+      <p>Put every payment on a chart, then slice the chart at random and keep the side with the payment you’re checking. Repeat until it’s alone.</p>
+      <p>Ordinary payments sit in a crowd, so they take many slices. An odd one is alone after a few. That’s the idea behind Isolation Forest, the model FinSight uses. It runs 100 rounds and looks at the amount, the category, the day, and whether money came in or went out.</p>
+      <p>The picture above shows it with two of those: the amount and the day of the month.</p>
+    </div>
+    <div>
+      <h2>What to upload</h2>
+      <p>A CSV export from your bank, up to 4 MB. It needs three things, and the usual bank names for them work.</p>
+      <dl>
+        <div><dt>Date</dt><dd>Date, Txn Date, Value Date</dd></div>
+        <div><dt>Description</dt><dd>Description, Narration, Particulars</dd></div>
+        <div><dt>Amount</dt><dd>One signed column, or separate Debit and Credit columns</dd></div>
+      </dl>
+      <p><a href="/sample-statement.csv" download>Download the sample CSV</a> to see the layout. Its payments are made up.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <span>FinSight by Abhavya Jha</span>
+  <a href="https://github.com/Ajha2005/finsight">Source code</a>
+  <a href="/docs">API docs</a>
+</footer>
+
+<div class="drop" id="drop" hidden>Drop your CSV to read it</div>
+<div class="toast" id="toast" role="alert" hidden></div>
+<input type="file" id="file" accept=".csv,text/csv" hidden>
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>

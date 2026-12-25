@@ -1,6 +1,7 @@
+import secrets
+
 from fastapi import APIRouter, UploadFile, File, Depends, HTTPException, Header
 from sqlalchemy.orm import Session
-from typing import List, Optional
 from typing import List, Optional
 from datetime import date
 from app.database import get_db
@@ -18,7 +19,8 @@ router = APIRouter()
 
 def verify_api_key(x_api_key: str = Header(...)):
     """Every endpoint requires this header: x-api-key: mysecretapikey123"""
-    if x_api_key != settings.API_KEY:
+    # An unset key must never match an empty header
+    if not settings.API_KEY or not secrets.compare_digest(x_api_key.encode(), settings.API_KEY.encode()):
         raise HTTPException(status_code=401, detail="Invalid API key")
 
 
