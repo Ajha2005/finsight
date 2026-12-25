@@ -4,21 +4,19 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from app.api import analyze, routes
-from app.database import Base, engine
+from app.api import analyze, reports, routes
+from app.database import create_tables, engine
 
 ON_VERCEL = bool(os.getenv("VERCEL"))
-
-if engine is not None:
-    Base.metadata.create_all(bind=engine)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # The scheduled jobs need a database and a process that keeps running,
+    # The API owner's scheduled jobs need a database and a process that keeps running,
     # so they stay off on Vercel, where the server stops between requests.
     scheduler = None
     if engine is not None and not ON_VERCEL:
+        create_tables()
         from app.services.scheduler import start_scheduler
         scheduler = start_scheduler()
     yield
@@ -34,6 +32,7 @@ app = FastAPI(
 )
 
 app.include_router(analyze.router, prefix="/api/v1")
+app.include_router(reports.router, prefix="/api/v1")
 app.include_router(routes.router, prefix="/api/v1")
 
 # The web app. On Vercel the CDN serves public/, so only mount it elsewhere.

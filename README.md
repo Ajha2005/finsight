@@ -47,7 +47,17 @@ Open http://localhost:8000. No database or settings are needed for the web app.
 ### Deploy it free on Vercel
 
 Import the repository at [vercel.com/new](https://vercel.com/new) and deploy. There is nothing to configure.
-The stored API needs `DATABASE_URL` and `API_KEY` as well. The scheduled jobs need a server that keeps running, so they stay off on Vercel.
+The stored API needs `DATABASE_URL` and `API_KEY` as well. The APScheduler jobs below need a server that keeps running, so they stay off on Vercel, which uses its own cron for the weekly email.
+
+### Weekly email
+
+Visitors can ask for a report every Monday. It runs on free plans: Vercel Cron, Neon Postgres and a Gmail account.
+
+- The address has to be confirmed first, and every email has an unsubscribe link.
+- The server keeps the address and one week's totals, never the statement. The totals are deleted once emailed, and unsubscribing deletes the rest.
+- Each new statement opened in the same browser gives the next Monday's report. With nothing new, no email is sent.
+
+It stays hidden until these are set: a Postgres `DATABASE_URL` (a prefix, such as `FINSIGHT_DB_DATABASE_URL`, works too), `ALERT_EMAIL_FROM` (the Gmail address), `ALERT_EMAIL_PASSWORD` (a Google [app password](https://myaccount.google.com/apppasswords)) and `CRON_SECRET` (any long random text). Outside Vercel, also set `SITE_URL` and call `GET /api/v1/cron/weekly` once a day with `Authorization: Bearer <CRON_SECRET>`.
 
 ### The sample statement
 
@@ -97,7 +107,7 @@ CSV Upload → Parsing & Cleaning → ML Categorization → Anomaly Detection �
 | GET | `/api/v1/report/weekly` | Weekly financial report |
 | DELETE | `/api/v1/transactions/all` | Delete all transactions |
 
-> All endpoints except `/health` and `/analyze` require header: `x-api-key`
+> All endpoints except `/health`, `/analyze` and `/reports/...` require header: `x-api-key`
 
 ---
 
@@ -144,6 +154,7 @@ finsight/
 ├── app/
 │   ├── api/
 │   │   ├── analyze.py         # Public endpoint for the web app
+│   │   ├── reports.py         # Weekly email sign-up and sending
 │   │   └── routes.py          # Stored API endpoints
 │   ├── core/
 │   │   └── config.py          # Settings from .env
@@ -156,6 +167,7 @@ finsight/
 │   │   └── transaction.py     # API request/response schemas
 │   ├── services/
 │   │   ├── analysis.py        # In-memory statement analysis
+│   │   ├── weekly_email.py    # Opt-in weekly email
 │   │   ├── ingestion.py       # CSV parsing and storage
 │   │   ├── report.py          # Weekly report generation
 │   │   ├── scheduler.py       # APScheduler background jobs
@@ -167,6 +179,7 @@ finsight/
 │   └── make_sample.py         # Writes the sample statement
 ├── tests/
 │   ├── test_analyze.py        # Statement formats and /analyze
+│   ├── test_weekly_email.py   # Weekly email
 │   └── test_ingestion.py      # Stored API
 ├── .github/
 │   └── workflows/

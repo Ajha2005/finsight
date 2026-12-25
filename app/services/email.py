@@ -1,27 +1,55 @@
 import smtplib
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
+import ssl
+from email.message import EmailMessage
+from email.utils import formataddr
+
 from app.core.config import settings
 
 
-def send_email(subject: str, body: str):
-    """Send a plain text email alert."""
-    try:
-        msg = MIMEMultipart()
-        msg["From"] = settings.ALERT_EMAIL_FROM
-        msg["To"] = settings.ALERT_EMAIL_TO
+class Mailer:
+    """One SMTP connection, for one or many emails. Raises if sending fails."""
+
+    def __enter__(self):
+        context = ssl.create_default_context()
+        if settings.SMTP_PORT == 465:
+            self.server = smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=20, context=context)
+        else:
+            self.server = smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=20)
+        try:
+            if settings.SMTP_PORT != 465:
+                self.server.starttls(context=context)
+            # Google shows app passwords with spaces in them
+            self.server.login(settings.ALERT_EMAIL_FROM, settings.ALERT_EMAIL_PASSWORD.replace(" ", ""))
+        except Exception:
+            self.server.close()
+            raise
+        return self
+
+    def __exit__(self, *_):
+        try:
+            self.server.quit()
+        except smtplib.SMTPException:
+            self.server.close()
+
+    def send(self, to: str, subject: str, text: str, html: str | None = None, unsubscribe: str | None = None):
+        msg = EmailMessage()
+        msg["From"] = formataddr(("FinSight", settings.ALERT_EMAIL_FROM))
+        msg["To"] = to
         msg["Subject"] = subject
+        if unsubscribe:
+            msg["List-Unsubscribe"] = f"<{unsubscribe}>"
+            msg["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
+        msg.set_content(text)
+        if html:
+            msg.add_alternative(html, subtype="html")
+        self.server.send_message(msg)
 
-        msg.attach(MIMEText(body, "plain"))
 
-        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT) as server:
-            server.starttls()
-            server.login(settings.ALERT_EMAIL_FROM, settings.ALERT_EMAIL_PASSWORD)
-            server.sendmail(
-                settings.ALERT_EMAIL_FROM,
-                settings.ALERT_EMAIL_TO,
-                msg.as_string()
-            )
+def send_email(subject: str, body: str):
+    """Send a plain text email alert to the API's owner."""
+    try:
+        with Mailer() as mailer:
+            mailer.send(settings.ALERT_EMAIL_TO, subject, body)
         print(f"✅ Email sent: {subject}")
 
     except Exception as e:

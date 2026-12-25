@@ -1,7 +1,9 @@
 import * as api from './api.js';
 import * as store from './store.js';
+import { fullWeek, weekLabel, weeksOf } from './weeks.js';
+import { startMail, showMail, updateMail } from './mail.js';
 import { Field } from './field.js';
-import { DAY, WEEK, compact, day, dayShort, el, monthName, money, plural, signed, title, toTime, weekStart, why } from './format.js';
+import { day, el, monthName, money, plural, signed, title, toTime, why } from './format.js';
 
 const $ = (id) => document.getElementById(id);
 const PAGE = 40;
@@ -48,6 +50,7 @@ function open(data, name, { isSample = false, dismissed = [], edits = {}, keepDo
   else field.setData(state.rows);
   scrollTo(0, 0);
   render();
+  showMail(state.rows, isSample);
   $('headline').focus({ preventScroll: true });
 }
 
@@ -92,6 +95,7 @@ async function read(file) {
     open(data, file.name);
     $('toast').hidden = true;
     persist();
+    updateMail();
   } catch (e) {
     clearTimeout(slow);
     busy = false;
@@ -238,28 +242,19 @@ function renderWeeks() {
   const rows = state.rows.filter(inView);
   const box = $('weeks');
   if (!rows.length) { box.replaceChildren(); $('report').replaceChildren(); return; }
-  const from = weekStart(rows[0].t), to = weekStart(rows.at(-1).t);
-  const weeks = [];
-  for (let t = from; t <= to; t += WEEK) weeks.push({ t, rows: [] });
-  for (const r of rows) weeks[(weekStart(r.t) - from) / WEEK].rows.push(r);
-  for (const w of weeks) w.out = sum(spent(w.rows));
+  const weeks = weeksOf(rows);
   const top = Math.max(1, ...weeks.map((w) => w.out));
-  if (!weeks.some((w) => w.t === state.week)) {
-    // Start on the last week the statement covers in full
-    const whole = weeks.length > 1 && weeks.at(-1).t + WEEK - DAY > state.rows.at(-1).t;
-    state.week = weeks.at(whole ? -2 : -1).t;
-  }
+  if (!weeks.some((w) => w.t === state.week)) state.week = fullWeek(weeks, state.rows.at(-1).t).t;
   $('week-sub').textContent = `Money out per week, ${money(top)} at the highest. Pick a week for its report.`;
-  const label = (w) => `${dayShort(w.t)} to ${dayShort(w.t + WEEK - DAY)}`;
   box.replaceChildren(...weeks.map((w) => el('button', {
-    type: 'button', title: `${label(w)}: ${money(w.out)}`, 'aria-label': `${label(w)}, ${money(w.out)} out`, 'aria-pressed': String(w.t === state.week),
-    onclick: () => { state.week = w.t; for (const [i, b] of [...box.children].entries()) b.setAttribute('aria-pressed', String(weeks[i] === w)); report(weeks, w, label(w)); },
+    type: 'button', title: `${weekLabel(w.t)}: ${money(w.out)}`, 'aria-label': `${weekLabel(w.t)}, ${money(w.out)} out`, 'aria-pressed': String(w.t === state.week),
+    onclick: () => { state.week = w.t; for (const [i, b] of [...box.children].entries()) b.setAttribute('aria-pressed', String(weeks[i] === w)); report(weeks, w); },
   }, el('i', { style: { height: `${(w.out / top) * 100}%` } }))));
   const i = weeks.findIndex((w) => w.t === state.week);
-  report(weeks, weeks[i], label(weeks[i]));
+  report(weeks, weeks[i]);
 }
 
-function report(weeks, w, label) {
+function report(weeks, w) {
   const before = weeks[weeks.indexOf(w) - 1];
   const change = before?.out ? Math.round(((w.out - before.out) / before.out) * 100) : null;
   const versus = change == null ? 'There’s no spending the week before to compare with.'
@@ -271,7 +266,7 @@ function report(weeks, w, label) {
   const tops = [...totals].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c, n]) => `${title(c)} ${money(n)}`);
   const odd = w.rows.filter((r) => r.odd).length;
   $('report').replaceChildren(
-    el('h3', {}, label), el('div', { className: 'big' }, money(w.out)), el('p', {}, versus),
+    el('h3', {}, weekLabel(w.t)), el('div', { className: 'big' }, money(w.out)), el('p', {}, versus),
     ...(out.length ? [el('p', {}, 'Biggest: ', el('strong', {}, `${out[0].description}, ${money(out[0].amount)}`)), el('p', {}, `Mostly on: ${tops.join(', ')}`)] : []),
     ...(odd ? [el('p', {}, `${plural(odd, 'payment')} marked as unusual.`)] : []));
 }
@@ -423,6 +418,7 @@ new ResizeObserver(() => {
 /* ---------- start ---------- */
 
 field.resize();
+startMail();
 const saved = store.load();
 if (saved?.v === 1 && saved.data?.transactions?.length) {
   open(saved.data, saved.name, saved);

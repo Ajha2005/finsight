@@ -20,8 +20,6 @@ export const compact = (n) => {
   if (n >= 1e5) return `₹${trim(n / 1e5)}L`;
   return n >= 1e3 ? `₹${trim(n / 1e3)}K` : `₹${Math.round(n)}`;
 };
-export const weekStart = (t) => t - ((new Date(t).getUTCDay() + 6) % 7) * DAY;
-export const WEEK = 7 * DAY;
 export { DAY };
 
 export const plural = (n, one, many = one + 's') => `${rupees.format(n)} ${n === 1 ? one : many}`;

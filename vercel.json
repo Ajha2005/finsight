@@ -3,10 +3,11 @@
   "framework": "fastapi",
   "functions": {
     "app/main.py": {
-      "maxDuration": 60,
+      "maxDuration": 300,
       "excludeFiles": "{tests/**,scripts/**,public/**,get-pip.py,sample.csv}"
     }
   },
+  "crons": [{ "path": "/api/v1/cron/weekly", "schedule": "0 2 * * *" }],
   "headers": [
     {
       "source": "/fonts/(.*)",

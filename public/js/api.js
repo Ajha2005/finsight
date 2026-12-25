@@ -24,3 +24,28 @@ export async function analyze(file) {
   if (missing) throw new Error(`Couldn’t find a column for ${missing}. The file needs a date, a description and an amount.`);
   throw new Error(detail || 'Something went wrong while reading that file. Try again in a moment.');
 }
+
+/* ---------- the weekly email ---------- */
+
+async function call(method, path, body) {
+  let res;
+  try {
+    res = await fetch(`/api/v1/reports/${path}`, {
+      method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body && JSON.stringify(body),
+    });
+  } catch { throw new Error('Couldn’t reach the server. Check your connection and try again.'); }
+  const data = await res.json().catch(() => null);
+  if (res.ok) return data;
+  const text = typeof data?.detail === 'string' ? data.detail : res.status === 422 ? 'That doesn’t look like an email address.' : 'Something went wrong. Try again in a moment.';
+  throw Object.assign(new Error(text), { status: res.status });
+}
+
+export const mail = {
+  available: () => call('GET', 'available').then((r) => r.available, () => false),
+  subscribe: (email, report) => call('POST', 'subscribe', { email, report }),
+  status: (key) => call('POST', 'status', { key }),
+  update: (key, report) => call('PUT', 'current', { key, report }),
+  stop: (key) => call('POST', 'stop', { key }),
+  confirm: (token) => call('POST', 'confirm', { token }),
+  unsubscribe: (token) => call('POST', `unsubscribe?token=${encodeURIComponent(token)}`),
+};

@@ -113,6 +113,20 @@ main section+section{border-top:1px solid var(--rule)}
 .report p+p{margin-top:6px}
 .report strong{color:var(--ink);font-weight:600}
 
+.mail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 72px;background:var(--wash)}
+.mail p{margin-top:14px;max-width:56ch}
+.mail label{font-weight:600}
+.mail-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px}
+.mail-row input{flex:1 1 220px;border:1px solid #8fa9a8;border-radius:999px;background:#fff;min-height:48px;padding:10px 18px;font-size:16px}
+.mail .btn{min-height:48px}
+.mail-error{color:#a8300f;font-weight:600}
+.mail-error:empty{display:none}
+.notice{min-height:100svh}
+.notice main{margin-block:auto;padding:24px var(--pad) 18vh;max-width:760px;width:100%;margin-inline:auto}
+.notice h1{font-size:clamp(34px,5vw,58px);letter-spacing:-.035em}
+.notice p{margin:22px 0 30px;font-size:18px;color:#d5ece8}
+.notice a.btn{display:inline-flex;align-items:center;text-decoration:none}
+
 .table-head{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin-bottom:20px}
 .table-head h2{margin-right:auto}
 .table-head input,.table-head select,td select{border:1px solid #b9cbca;border-radius:999px;background-color:#fff;min-height:44px;padding:8px 16px;font-size:16px}
@@ -143,7 +157,7 @@ footer span{margin-right:auto}
 @media(max-width:860px){
   [data-view=landing] .stage{min-height:0}
   .hero{width:auto;margin:0;padding:20px var(--pad) 380px}
-  .flagged,.split,.how{grid-template-columns:minmax(0,1fr)}
+  .flagged,.split,.how,.mail{grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:600px){
   .file{display:none}

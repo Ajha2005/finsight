@@ -32,7 +32,7 @@
       <button class="btn" id="try-sample" type="button">Try the sample statement</button>
       <button class="btn ghost" id="choose" type="button">Choose your CSV</button>
     </div>
-    <p class="fine" id="status" role="status">Your statement is read, never stored. The results stay in this browser.</p>
+    <p class="fine" id="status" role="status">Your statement is read, never stored. The results stay in this browser unless you ask for the weekly email.</p>
   </div>
 
   <div class="caption only-landing" id="caption" aria-hidden="true"></div>
@@ -81,6 +81,25 @@
       <p class="sub" id="week-sub"></p>
       <div class="weeks" id="weeks"></div>
       <div class="report" id="report" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="wrap mail" id="mail" hidden>
+    <div>
+      <h2 id="mail-title"></h2>
+      <p id="mail-text"></p>
+    </div>
+    <div>
+      <form id="mail-form">
+        <label for="mail-address">Email address</label>
+        <div class="mail-row">
+          <input id="mail-address" type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com">
+          <button class="btn small" type="submit">Email me on Monday</button>
+        </div>
+        <p class="sub">This saves your address and that one week’s summary. Your statement is never saved, and the summary is deleted once it’s emailed. You can stop at any time.</p>
+      </form>
+      <button class="text" id="mail-stop" type="button"></button>
+      <p class="mail-error" id="mail-error" role="alert"></p>
     </div>
   </section>
 
